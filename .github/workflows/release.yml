@@ -1,0 +1,161 @@
+name: Release
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      only:
+        description: Release only this company slug (empty = every company)
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+# Only `build` runs unless the repository variable DEPLOY_ENABLED is `true` (deploys need the secrets in docs/neon-setup.md).
+# Two releases never migrate one database at once; a newer push to a PR replaces its preview.
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('preview-{0}', github.event.number) || 'release' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      dev: ${{ steps.plan.outputs.dev }}
+      companies: ${{ steps.plan.outputs.companies }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx oxlint
+      # The Supabase client modules need a URL at import time; no request reaches it.
+      - run: npx vitest run
+        env:
+          VITE_SUPABASE_URL: http://127.0.0.1:54321
+          VITE_SUPABASE_ANON_KEY: unit-tests
+      - run: npm run build
+        env:
+          VITE_BACKEND: neon
+      - run: npx wrangler deploy --dry-run --outdir "$RUNNER_TEMP/worker-bundle"
+      - id: plan
+        run: npx tsx scripts/release.ts plan --only "$ONLY"
+        env:
+          ONLY: ${{ inputs.only }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist
+          path: dist
+          retention-days: 7
+
+  preview:
+    if: vars.DEPLOY_ENABLED == 'true' && github.event_name == 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist
+      # Forks and Dependabot get no secrets; their PRs build without a preview.
+      - name: Upload preview version
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "No CLOUDFLARE_API_TOKEN for this PR; preview skipped." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          npx tsx scripts/release.ts preview "pr-$PR_NUMBER"
+        env:
+          PR_NUMBER: ${{ github.event.number }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+  dev:
+    if: vars.DEPLOY_ENABLED == 'true' && github.event_name != 'pull_request' && needs.build.outputs.dev != '[]'
+    needs: build
+    runs-on: ubuntu-latest
+    strategy:
+      max-parallel: 1
+      matrix:
+        target: ${{ fromJSON(needs.build.outputs.dev) }}
+    name: dev (${{ matrix.target.slug }})
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist
+      - name: Migrate
+        run: npx tsx scripts/release.ts migrate "$SLUG"
+        env:
+          SLUG: ${{ matrix.target.slug }}
+          DATABASE_URL: ${{ secrets[matrix.target.dbSecret] }}
+          NEON_API_KEY: ${{ secrets[matrix.target.keySecret] }}
+      - name: Deploy
+        run: npx tsx scripts/release.ts deploy "$SLUG"
+        env:
+          SLUG: ${{ matrix.target.slug }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      - name: Smoke
+        run: npx tsx scripts/release.ts smoke "$SLUG"
+        env:
+          SLUG: ${{ matrix.target.slug }}
+
+  companies:
+    if: >-
+      !cancelled() && vars.DEPLOY_ENABLED == 'true' && github.event_name != 'pull_request' && needs.build.result == 'success'
+      && (needs.dev.result == 'success' || needs.dev.result == 'skipped')
+      && needs.build.outputs.companies != '[]'
+    needs: [build, dev]
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        target: ${{ fromJSON(needs.build.outputs.companies) }}
+    name: company (${{ matrix.target.slug }})
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist
+      # A failed migration skips Deploy, so the company keeps its previous code and schema.
+      - name: Migrate
+        run: npx tsx scripts/release.ts migrate "$SLUG"
+        env:
+          SLUG: ${{ matrix.target.slug }}
+          DATABASE_URL: ${{ secrets[matrix.target.dbSecret] }}
+          NEON_API_KEY: ${{ secrets[matrix.target.keySecret] }}
+      - name: Deploy
+        run: npx tsx scripts/release.ts deploy "$SLUG"
+        env:
+          SLUG: ${{ matrix.target.slug }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      - name: Smoke
+        run: npx tsx scripts/release.ts smoke "$SLUG"
+        env:
+          SLUG: ${{ matrix.target.slug }}

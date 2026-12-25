@@ -1,0 +1,56 @@
+@import "tailwindcss";
+@import "@fontsource/lora/400.css";
+@import "@fontsource/lora/700.css";
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+@theme {
+  --color-krem: #f4f2ec;
+  --color-bez: #e6e9e2;
+  --color-bez-jasny: #ffffff;
+  --color-slad: #d9dccf;
+  --color-drewno: #1d2621;
+  --color-drewno-jasne: #5f6b63;
+  --color-akcent: #2f5a4b;
+  --color-na-akcencie: #ffffff;
+  --color-pole: #ffffff;
+  --color-blad: #991b1b;
+  --font-serif: "Lora", Georgia, serif;
+}
+
+body {
+  @apply bg-krem text-drewno antialiased;
+}
+
+[data-theme="white"] {
+  --color-krem: #eef1f5;
+  --color-bez-jasny: #ffffff;
+  --color-bez: #e5e7eb;
+  --color-slad: #d1d5db;
+  --color-drewno: #111827;
+  --color-drewno-jasne: #6b7280;
+  --color-akcent: #2563eb;
+  --color-na-akcencie: #ffffff;
+  --font-serif: ui-sans-serif, system-ui, sans-serif;
+}
+
+[data-theme="dark"] {
+  --color-krem: #0f172a;
+  --color-bez-jasny: #1e293b;
+  --color-bez: #334155;
+  --color-slad: #475569;
+  --color-drewno: #e2e8f0;
+  --color-drewno-jasne: #94a3b8;
+  --color-akcent: #f59e0b;
+  --color-na-akcencie: #111111;
+  --color-pole: #0f172a;
+  --color-blad: #fca5a5;
+  --font-serif: ui-sans-serif, system-ui, sans-serif;
+  color-scheme: dark;
+}
+
+@media print {
+  body {
+    background: white;
+  }
+}

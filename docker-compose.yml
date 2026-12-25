@@ -1,0 +1,40 @@
+# Plain Postgres + PostgREST for TEST_BACKEND=plain; ports stay clear of the Supabase stack (5432x).
+name: furniture-plain
+
+services:
+  db:
+    image: postgres:17.11
+    environment:
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - 127.0.0.1:55432:5432
+    volumes:
+      - ./db/bootstrap/00-local-roles.sql:/docker-entrypoint-initdb.d/00-local-roles.sql:ro
+    healthcheck:
+      test: [CMD, pg_isready, -h, 127.0.0.1, -U, postgres]
+      interval: 1s
+      retries: 60
+
+  rest:
+    image: postgrest/postgrest:v14.18
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGRST_DB_URI: postgres://authenticator:postgres@db:5432/postgres
+      PGRST_DB_SCHEMAS: public
+      PGRST_DB_EXTRA_SEARCH_PATH: public,extensions
+      PGRST_DB_ANON_ROLE: anon
+      PGRST_DB_MAX_ROWS: 1000
+      # Public half of db/local/dev-jwk.json; PostgREST cannot fetch a JWKS URL.
+      PGRST_JWT_SECRET: '{"keys":[{"kid":"local-dev-only","alg":"ES256","use":"sig","kty":"EC","x":"YHkTc3CWxi5CbeDFjkHB4rRDlUmZuCQ2jEG-wjM4R9I","y":"jKIr9JssoqrEUU1bbQQFRAsGh2KKP6627IazTQ0H-ss","crv":"P-256"}]}'
+      PGRST_JWT_AUD: furniture-data
+    ports:
+      - 127.0.0.1:55433:3000
+
+  # S3 API for the Worker's backups (stands in for Neon Object storage); the backups/ directory is the bucket.
+  storage:
+    image: versity/versitygw:v1.10.0
+    entrypoint: [sh, -c, 'mkdir -p /data/backups && exec versitygw --access furniture-local --secret furniture-local-secret posix --nometa /data']
+    ports:
+      - 127.0.0.1:55439:7070

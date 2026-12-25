@@ -1,0 +1,18 @@
+# Copy to .dev.vars for `npx wrangler dev`; AUTH_JWK is db/local/dev-jwk.json on one line.
+DATABASE_URL=postgresql://worker_api:worker_api@127.0.0.1:55432/postgres
+AUTH_JWK={"kty":"EC","crv":"P-256","kid":"dev","x":"...","y":"...","d":"..."}
+# Optional; unset, tokens carry the request origin as iss.
+# AUTH_ISSUER=
+DATA_API_URL=http://127.0.0.1:55433
+# Backups: the storage service of docker-compose.yml (Neon Object storage in production).
+STORAGE_ENDPOINT=http://127.0.0.1:55439
+STORAGE_BUCKET=backups
+STORAGE_KEY_ID=furniture-local
+STORAGE_SECRET=furniture-local-secret
+# Nightly branch snapshot; leave unset locally (the cron then skips the branch).
+# NEON_API_KEY=
+# NEON_PROJECT_ID=
+# Password reset e-mail (Brevo); unset, the reset page asks the user to see a manager.
+# BREVO_API_KEY=
+# MAIL_FROM=
+# MAIL_FROM_NAME=

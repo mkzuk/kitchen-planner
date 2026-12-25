@@ -1,0 +1,23 @@
+{
+  "compilerOptions": {
+    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.node.tsbuildinfo",
+    "target": "es2023",
+    "lib": ["ES2023"],
+    "types": ["node"],
+    "skipLibCheck": true,
+
+    /* Bundler mode */
+    "module": "nodenext",
+    "allowImportingTsExtensions": true,
+    "verbatimModuleSyntax": true,
+    "moduleDetection": "force",
+    "noEmit": true,
+
+    /* Linting */
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "erasableSyntaxOnly": true,
+    "noFallthroughCasesInSwitch": true
+  },
+  "include": ["vite.config.ts", "vitest.db.config.ts", "scripts/restore-backup.ts", "scripts/plain-db.ts", "scripts/migrate.ts", "scripts/copy-to-neon.ts", "scripts/seed-admin.ts", "scripts/lib/target.ts", "scripts/create-company.ts", "scripts/lib/companies.ts", "scripts/lib/steps.ts", "scripts/lib/envFile.ts", "scripts/lib/companySteps.ts", "scripts/lib/companyCloud.ts", "scripts/lib/demoQuotes.ts", "scripts/lib/smoke.ts", "scripts/release.ts", "scripts/lib/release.ts", "scripts/lib/workerUpload.ts", "scripts/send-test-mail.ts"]
+}

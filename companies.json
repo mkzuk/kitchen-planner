@@ -1,0 +1,32 @@
+{
+  "workersSubdomain": "example-workshops",
+  "neonOrgId": "org-example-00000000",
+  "githubRepo": "mkzuk/kitchen-planner",
+  "companies": [
+    {
+      "slug": "acme-kitchens",
+      "name": "Acme Kitchens",
+      "neonProjectId": "example-acme-10000001",
+      "region": "aws-eu-central-1",
+      "dataApiUrl": "https://ep-example-acme-a1b2c3d4.apirest.c-1.eu-central-1.aws.neon.tech/neondb/rest/v1",
+      "cron": true
+    },
+    {
+      "slug": "furniture-dev",
+      "name": "Dev",
+      "neonProjectId": "example-dev-10000002",
+      "region": "aws-eu-central-1",
+      "dataApiUrl": "https://ep-example-dev-a1b2c3d4.apirest.c-1.eu-central-1.aws.neon.tech/neondb/rest/v1",
+      "cron": false,
+      "preview": true
+    },
+    {
+      "slug": "oak-studio",
+      "name": "Oak Studio",
+      "neonProjectId": "example-oak-10000003",
+      "region": "aws-eu-central-1",
+      "dataApiUrl": "https://ep-example-oak-a1b2c3d4.apirest.c-1.eu-central-1.aws.neon.tech/neondb/rest/v1",
+      "cron": true
+    }
+  ]
+}

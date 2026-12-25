@@ -1,0 +1,10 @@
+{
+  "kid": "local-dev-only",
+  "alg": "ES256",
+  "use": "sig",
+  "kty": "EC",
+  "x": "YHkTc3CWxi5CbeDFjkHB4rRDlUmZuCQ2jEG-wjM4R9I",
+  "y": "jKIr9JssoqrEUU1bbQQFRAsGh2KKP6627IazTQ0H-ss",
+  "crv": "P-256",
+  "d": "22ZAAnmSdXNdwFAHmTQzUH8DNb2w1IWqymdjHaLEQKI"
+}
